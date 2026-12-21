@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>噗噗呱</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #e8f5e9;
+      font-family: 'Inter', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    }
+    canvas {
+      display: block; width: 100%; height: 100%;
+      touch-action: none;
+    }
+    .comic-fade {
+      animation: comicFadeIn 0.6s ease-out;
+    }
+    @keyframes comicFadeIn {
+      from { opacity: 0; transform: scale(1.03); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .btn-pop {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-pop:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body class="relative w-full h-full">
+
+  <!-- 遊戲主畫布 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 右上角工具列 -->
+  <div id="top-bar" class="fixed top-2 right-2 sm:top-3 sm:right-3 z-30 flex flex-wrap justify-end items-center gap-1.5 sm:gap-2 max-w-[60vw]">
+    <button id="toggleEditorBtn" class="btn-pop px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-lg border-2 border-amber-700 text-xs sm:text-sm cursor-pointer">
+      🛠️ 編輯器
+    </button>
+    <button id="restartBtn" class="btn-pop px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-lg border-2 border-emerald-800 text-xs sm:text-sm cursor-pointer">
+      ↺ 重來
+    </button>
+  </div>
+
+  <!-- 編輯器工具列（進入編輯模式時顯示） -->
+  <div id="editor-toolbar" class="hidden fixed top-14 sm:top-3 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-white/95 backdrop-blur-sm px-2.5 py-2 rounded-2xl shadow-xl border-2 border-emerald-800 w-[94vw] sm:w-auto max-w-[96vw]">
+    <div id="stage-buttons" class="flex flex-wrap items-center gap-1 border-r-0 sm:border-r-2 border-emerald-200 pr-0 sm:pr-2">
+      <button id="stage1Btn" data-stage="1" class="stage-btn btn-pop px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white border border-emerald-800 cursor-pointer">第1關</button>
+      <button id="stage2Btn" data-stage="2" class="stage-btn btn-pop px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-400 cursor-pointer">第2關</button>
+      <button id="stage3Btn" data-stage="3" class="stage-btn btn-pop px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-400 cursor-pointer">第3關</button>
+      <button id="stage4Btn" data-stage="4" class="stage-btn btn-pop px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-400 cursor-pointer">第4關</button>
+      <button id="stage5Btn" data-stage="5" class="stage-btn btn-pop px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-400 cursor-pointer">第5關</button>
+    </div>
+    <button id="toolGroundBtn" class="btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white border border-emerald-800 cursor-pointer">🟩 地形</button>
+    <button id="toolSpikeBtn" class="btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 cursor-pointer">🔺 荊棘</button>
+    <button id="toolCrocBtn" class="btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 cursor-pointer">🐊 鱷魚</button>
+    <button id="toolEraseBtn" class="btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 cursor-pointer">🧹 擦除</button>
+    <div class="flex flex-wrap justify-center items-center gap-1 border-l-0 sm:border-l-2 border-emerald-200 pl-0 sm:pl-2">
+      <button id="resetMapBtn" class="btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300 cursor-pointer">↺ 還原預設</button>
+      <button id="exportBtn" class="btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white border border-sky-800 cursor-pointer">📋 複製座標</button>
+      <button id="saveExitEditorBtn" class="btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white border border-amber-700 cursor-pointer">✅ 結束並儲存</button>
+    </div>
+    <div class="w-full text-center text-[10px] sm:text-[11px] text-emerald-900 font-semibold">
+      左鍵拖曳放置/移動 | 按住 A/D 或左右鍵平移畫面
+    </div>
+  </div>
+
+  <!-- 開始畫面 -->
+  <div id="start-overlay" class="fixed inset-0 z-40 flex flex-col items-center justify-center bg-gradient-to-b from-emerald-900/70 to-emerald-950/85 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-[#fdfaf2] border-4 border-emerald-900 rounded-3xl p-5 sm:p-9 max-w-md w-full max-h-[94vh] overflow-y-auto text-center shadow-2xl">
+      <div class="text-4xl sm:text-5xl mb-2">🐸💨</div>
+      <h1 class="text-3xl sm:text-4xl font-black text-emerald-900 tracking-wider mb-2">噗噗呱</h1>
+      <p class="text-emerald-800 font-medium text-xs sm:text-sm mb-5">
+        吐舌開門、拜師學放屁，挑戰海邊的鱷魚大軍！
+      </p>
+      <button id="startBtn" class="btn-pop w-full py-3 sm:py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg sm:text-xl shadow-lg border-b-4 border-emerald-800 cursor-pointer">
+        踏入遺跡
+      </button>
+      <div class="mt-4 sm:mt-5 text-[11px] sm:text-xs text-emerald-800/80 grid grid-cols-2 gap-1.5 sm:gap-2 text-left bg-emerald-50 p-2.5 sm:p-3 rounded-xl border border-emerald-200">
+        <div><span class="font-bold">A / D</span>：左右移動</div>
+        <div><span class="font-bold">W / 空白</span>：跳躍</div>
+        <div><span class="font-bold">J</span>：吐舌攻擊</div>
+        <div><span class="font-bold">K</span>：放屁 / 空中二段跳</div>
+        <div><span class="font-bold">E</span>：消耗氣回血</div>
+        <div><span class="font-bold">右上角</span>：方塊關卡編輯器</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 前導小短漫動畫畫面 -->
+  <div id="comic-overlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-3 sm:p-4 overflow-y-auto">
+    <div class="relative max-w-lg w-full max-h-[95vh] bg-[#fdfaf2] rounded-3xl border-4 border-emerald-800 p-2.5 sm:p-3 shadow-2xl flex flex-col items-center">
+      <div class="w-full max-h-[62vh] aspect-square bg-white rounded-2xl overflow-hidden flex items-center justify-center border-2 border-emerald-200 relative">
+        <img id="comicImg" src="s01.jpg" alt="前導漫畫" class="w-full h-full object-contain comic-fade" />
+        <div id="comicFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-emerald-50 text-emerald-900">
+          <div class="text-5xl mb-3">📖🐸</div>
+          <p id="comicFallbackText" class="text-base sm:text-lg font-bold"></p>
+          <p class="text-xs text-emerald-700 mt-3">(將 s01.jpg ~ s08.jpg 放入同資料夾即可顯示手繪漫畫)</p>
+        </div>
+      </div>
+      <p id="comicCaption" class="mt-2.5 text-emerald-950 font-bold text-sm sm:text-lg text-center min-h-[24px]"></p>
+      <div class="mt-2.5 flex items-center justify-between w-full gap-2">
+        <span id="comicCounter" class="text-xs font-bold text-emerald-700 px-2">1 / 8</span>
+        <div class="flex gap-2">
+          <button id="comicSkipBtn" class="btn-pop px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs sm:text-sm cursor-pointer">略過動畫</button>
+          <button id="comicNextBtn" class="btn-pop px-4 py-1.5 sm:px-5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow border-b-2 border-emerald-800 cursor-pointer">下一頁</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 肉鴿三選一強化卡牌畫面 -->
+  <div id="card-overlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-emerald-950/80 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <h2 class="text-2xl sm:text-3xl font-black text-amber-300 drop-shadow mb-1.5 text-center">🎉 擊敗首領「鱷鱷」！</h2>
+    <p class="text-emerald-100 text-xs sm:text-sm mb-4 sm:mb-6 text-center">選擇一張強化卡牌，進入下一關挑戰更強的鱷魚大軍：</p>
+    <div id="cardContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 max-w-3xl w-full max-h-[75vh] overflow-y-auto p-1">
+      <!-- 動態生成 -->
+    </div>
+  </div>
+
+  <!-- 遊戲結束 / 通關訊息框 -->
+  <div id="msg-overlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-[#fdfaf2] border-4 border-emerald-900 rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl">
+      <h2 id="msgTitle" class="text-3xl font-black text-emerald-900 mb-2">你暈倒了！</h2>
+      <p id="msgDesc" class="text-emerald-800 text-sm mb-6">別灰心，再試一次吧！</p>
+      <button id="msgRetryBtn" class="btn-pop w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg border-b-4 border-emerald-800 cursor-pointer">
+        再戰一次
+      </button>
+    </div>
+  </div>
+
+  <!-- 關卡金幣星級評分頁面 -->
+  <div id="score-overlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-emerald-950/85 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-[#fdfaf2] border-4 border-amber-500 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl">
+      <h2 id="scoreStageTitle" class="text-2xl sm:text-3xl font-black text-emerald-900 mb-2">第 1 關 結算！</h2>
+      <div id="scoreStars" class="text-4xl sm:text-5xl my-3 tracking-widest">⭐⭐⭐</div>
+      <p id="scoreCoinsText" class="text-emerald-800 font-bold text-base sm:text-lg mb-1">金幣：0 / 0</p>
+      <p id="scoreComment" class="text-amber-700 font-semibold text-sm mb-6">完美全收集！</p>
+      <button id="scoreNextBtn" class="btn-pop w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black text-lg border-b-4 border-amber-700 cursor-pointer">
+        選擇強化卡牌 →
+      </button>
+    </div>
+  </div>
+
+  <!-- 第五關通關總結算頁面 -->
+  <div id="summary-overlay" class="hidden fixed inset-0 z-50 flex flex-col items-center justify-center bg-emerald-950/90 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-[#fdfaf2] border-4 border-amber-500 rounded-3xl p-5 sm:p-8 max-w-md w-full max-h-[92vh] overflow-y-auto text-center shadow-2xl">
+      <div class="text-4xl sm:text-5xl mb-1">🏆🐸</div>
+      <h2 class="text-2xl sm:text-3xl font-black text-emerald-900 mb-1">恭喜全部通關！</h2>
+      <p class="text-emerald-800 text-xs sm:text-sm font-medium mb-4">以下是你本次冒險各關的結算成績：</p>
+      <div id="summaryList" class="space-y-2 mb-4 text-left">
+        <!-- 動態生成各關結算 -->
+      </div>
+      <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-5 flex justify-between items-center font-black text-emerald-950 text-sm sm:text-base">
+        <span id="summaryTotalStars">總星數：0 / 15 ⭐</span>
+        <span id="summaryTotalCoins">總金幣：0 / 0 🪙</span>
+      </div>
+      <button id="summaryReplayBtn" class="btn-pop w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg border-b-4 border-emerald-800 cursor-pointer">
+        再玩一次
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast 訊息提示（取代 alert） -->
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-emerald-900 text-white px-5 py-2.5 rounded-full font-bold text-sm shadow-xl border border-emerald-500"></div>
+
+  <!-- 行動裝置觸控按鈕 -->
+  <div id="touch-controls" class="fixed bottom-3 inset-x-3 z-20 flex justify-between items-end pointer-events-none sm:hidden">
+    <div class="flex gap-2 pointer-events-auto">
+      <button data-key="left" class="touch-ctrl w-14 h-14 rounded-2xl bg-white/75 border-2 border-emerald-800 text-2xl font-bold shadow active:bg-emerald-200">←</button>
+      <button data-key="right" class="touch-ctrl w-14 h-14 rounded-2xl bg-white/75 border-2 border-emerald-800 text-2xl font-bold shadow active:bg-emerald-200">→</button>
+    </div>
+    <div class="flex gap-2 pointer-events-auto">
+      <button data-key="fart" class="touch-ctrl w-14 h-14 rounded-2xl bg-lime-300/85 border-2 border-emerald-900 text-sm font-black shadow">放屁</button>
+      <button data-key="attack" class="touch-ctrl w-14 h-14 rounded-2xl bg-rose-300/85 border-2 border-emerald-900 text-sm font-black shadow">吐舌</button>
+      <button data-key="jump" class="touch-ctrl w-14 h-14 rounded-2xl bg-amber-300/85 border-2 border-emerald-900 text-sm font-black shadow">跳躍</button>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 基本常數與畫布設定 ====================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const WORLD_W = 2800;
+    const WORLD_H = 1200;
+    const TILE_SIZE = 40;
+    const MAX_STAGE = 5;
+    const STORAGE_KEY = 'pupugua_stage_maps_v2';
+
+    let viewW = window.innerWidth;
+    let viewH = window.innerHeight;
+    function resizeCanvas() {
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = viewW;
+      canvas.height = viewH;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // ==================== Toast 提示（取代 alert） ====================
+    let toastTimer = null;
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    // ==================== 自訂美術圖檔自動載入 ====================
+    function loadSprite(src) {
+      const img = new Image();
+      img._loaded = false;
+      img.onload = () => { img._loaded = true; };
+      img.onerror = () => { img._loaded = false; };
+      img.src = src;
+      return img;
+    }
+
+    const customSprites = {
+      frogIdle: loadSprite('frog_idle.png'),
+      frogTongue: loadSprite('frog_tongue.png'),
+      frogFart: loadSprite('frog_fart.png'),
+      frogJump: loadSprite('frog_jump.png'),
+      frogHurt: loadSprite('frog_hurt.png'),
+      crocIdle: loadSprite('croc_idle.png'),
+      crocHurt: loadSprite('croc_hurt.png'),
+      dartFrog: loadSprite('dart_frog.png'),
+      platform: loadSprite('platform.png'),
+      spike: loadSprite('spike.png'),
+      caveSwitch: loadSprite('cave_switch.png'),
+      caveDoor: loadSprite('cave_door.png'),
+      bgBeach: new Image()
+    };
+
+    // 背景圖自動備援 (.jpg -> .png -> .jpeg)
+    (function loadBgBeach() {
+      const candidates = ['bg_beach.jpg', 'bg_beach.png', 'bg_beach.jpeg'];
+      let idx = 0;
+      customSprites.bgBeach._loaded = false;
+      customSprites.bgBeach.onload = () => { customSprites.bgBeach._loaded = true; };
+      customSprites.bgBeach.onerror = () => {
+        idx++;
+        if (idx < candidates.length) {
+          customSprites.bgBeach.src = candidates[idx];
+        } else {
+          customSprites.bgBeach._loaded = false;
+        }
+      };
+      customSprites.bgBeach.src = candidates[0];
+    })();
+
+    // 等比縮放繪製工具 (Contain)
+    function drawImageContain(img, cx, cy, boxW, boxH, flipX = false) {
+      if (!img || !img._loaded || !img.naturalWidth) return false;
+      const ratio = img.naturalWidth / img.naturalHeight;
+      let dw = boxW, dh = boxH;
+      if (boxW / boxH > ratio) {
+        dw = boxH * ratio;
+      } else {
+        dh = boxW / ratio;
+      }
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+      return true;
+    }
+
+    // 等比填滿背景繪製工具 (Cover)
+    function drawImageCover(img, x, y, w, h) {
+      if (!img || !img._loaded || !img.naturalWidth) return false;
+      const imgRatio = img.naturalWidth / img.naturalHeight;
+      const boxRatio = w / h;
+      let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+      if (imgRatio > boxRatio) {
+        sw = img.naturalHeight * boxRatio;
+        sx = (img.naturalWidth - sw) / 2;
+      } else {
+        sh = img.naturalWidth / boxRatio;
+        sy = (img.naturalHeight - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      return true;
+    }
+
+    // ==================== 遊戲狀態與變數 ====================
+    let gameState = 'start'; // start | comic | play | score | cards | summary | gameover
+    let stage = 1;
+    let editorStage = 1;
+    let time = 0;
+    let hitstop = 0;
+    let screenShake = 0;
+    let hasFartSkill = false;
+    let teachBannerTimer = 0;
+    let teachBannerText = '';
+
+    // 各關結算紀錄
+    let stageResults = {};
+
+    // 肉鴿強化屬性
+    const upgrades = {
+      tongueDmg: 1,
+      tongueRange: 0,
+      maxFartJumps: 1
+    };
+
+    let editorMode = false;
+    let editorTool = 'ground'; // ground | spike | croc | erase
+    let isPainting = false;
+    let draggedEnemy = null;
+
+    const camera = { x: 0, y: 500 };
+
+    const caveSwitch = { x: 260, y: 880, w: 36, h: 48, active: false };
+    const caveDoor = { x: 350, y: 720, w: 40, h: 240, openProgress: 0 };
+    const dartFrog = { x: 470, y: 890, w: 56, h: 64, taught: false, hopTimer: 0 };
+
+    let platforms = [];
+    let spikes = [];
+    let minions = [];
+    let chests = [];
+    let coins = 0;
+    let totalStageCoins = 0;
+    let boss = null;
+    let floatingTexts = [];
+    let particles = [];
+
+    const player = {
+      x: 110, y: 860, w: 44, h: 52,
+      vx: 0, vy: 0, facing: 1,
+      hp: 5, maxHp: 5, qi: 0, maxQi: 3,
+      grounded: false, jumpsLeft: 1, fartJumpLeft: 1,
+      attackTimer: 0, attackCd: 0, attackDir: 'front',
+      fartTimer: 0, fartCd: 0,
+      invuln: 0, hurtTimer: 0, healHold: 0
+    };
+
+    // ==================== 關卡預設與分關儲存 ====================
+    function makeGroundRow(xStart, xEnd, y) {
+      const arr = [];
+      for (let x = xStart; x < xEnd; x += TILE_SIZE) {
+        arr.push({ x, y, w: TILE_SIZE, h: TILE_SIZE, isCave: x < 400 && y <= 720 });
+      }
+      return arr;
+    }
+
+    function getDefaultStageData(stageNum) {
+      if (stageNum === 1) {
+        return {
+          platforms: [
+            ...makeGroundRow(0, 920, 960),
+            ...makeGroundRow(0, 920, 1000),
+            ...makeGroundRow(1040, 1720, 960),
+            ...makeGroundRow(1040, 1720, 1000),
+            ...makeGroundRow(1840, 2800, 960),
+            ...makeGroundRow(1840, 2800, 1000),
+            // 山洞上部與門楣
+            ...makeGroundRow(0, 400, 600),
+            { x: 350, y: 640, w: TILE_SIZE, h: TILE_SIZE, isCave: true },
+            { x: 350, y: 680, w: TILE_SIZE, h: TILE_SIZE, isCave: true },
+            // 空中平台
+            ...makeGroundRow(640, 800, 820),
+            ...makeGroundRow(1240, 1440, 800),
+            ...makeGroundRow(2040, 2240, 800)
+          ],
+          spikes: [
+            { x: 920, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+            { x: 960, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+            { x: 1000, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+            { x: 1720, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+            { x: 1760, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+            { x: 1800, y: 960, w: TILE_SIZE, h: TILE_SIZE }
+          ],
+          bossSpawn: { x: 2380, y: 800 },
+          chests: [
+            { x: 700, y: 780, coinValue: 20 },
+            { x: 1320, y: 760, coinValue: 20 },
+            { x: 2120, y: 760, coinValue: 20 }
+          ]
+        };
+      }
+      // 第 2～5 關預設地形
+      return {
+        platforms: [
+          ...makeGroundRow(0, 760, 960),
+          ...makeGroundRow(0, 760, 1000),
+          ...makeGroundRow(880, 1400, 920),
+          ...makeGroundRow(880, 1400, 960),
+          ...makeGroundRow(1520, 2800, 960),
+          ...makeGroundRow(1520, 2800, 1000),
+          ...makeGroundRow(560, 720, 800),
+          ...makeGroundRow(1040, 1240, 760),
+          ...makeGroundRow(1680, 1920, 800),
+          ...makeGroundRow(2160, 2360, 760)
+        ],
+        spikes: [
+          { x: 760, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+          { x: 800, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+          { x: 840, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+          { x: 1400, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+          { x: 1440, y: 960, w: TILE_SIZE, h: TILE_SIZE },
+          { x: 1480, y: 960, w: TILE_SIZE, h: TILE_SIZE }
+        ],
+        bossSpawn: { x: 2420, y: 800 },
+        chests: [
+          { x: 620, y: 760, coinValue: 25 },
+          { x: 1120, y: 720, coinValue: 25 },
+          { x: 1780, y: 760, coinValue: 25 },
+          { x: 2240, y: 720, coinValue: 25 }
+        ]
+      };
+    }
+
+    function loadAllSavedMaps() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveMapToStorage(stageNum) {
+      try {
+        const all = loadAllSavedMaps();
+        all[stageNum] = {
+          platforms: platforms.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, isCave: !!p.isCave })),
+          spikes: spikes.map(s => ({ x: s.x, y: s.y, w: s.w, h: s.h })),
+          minionSpawns: minions.map(m => ({ x: Math.round(m.x), y: Math.round(m.y) })),
+          bossSpawn: boss ? { x: Math.round(boss.x), y: Math.round(boss.y) } : { x: 2380, y: 800 }
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+
+    function spawnEnemiesFromData(data, stageNum) {
+      const hpScale = Math.max(0, stageNum - 1);
+      minions = (data.minionSpawns || []).map(m => ({
+        x: m.x, y: m.y, w: 56, h: 64,
+        vx: 0, vy: 0, dir: -1, grounded: false,
+        hp: 3 + hpScale, maxHp: 3 + hpScale,
+        speed: 75 + hpScale * 18,
+        state: 'patrol', stunTimer: 0, flashTimer: 0, hitCooldown: 0
+      }));
+      const bs = data.bossSpawn || { x: 2380, y: 800 };
+      boss = {
+        x: bs.x, y: bs.y, w: 96, h: 120,
+        vx: 0, vy: 0, dir: -1, grounded: false,
+        hp: 12 + hpScale * 6, maxHp: 12 + hpScale * 6,
+        speed: 95 + hpScale * 20,
+        state: 'patrol', actionTimer: 2, stunTimer: 0, flashTimer: 0, hitCooldown: 0,
+        isBoss: true, alive: true
+      };
+    }
+
+    function loadMapFromStorage(stageNum) {
+      const all = loadAllSavedMaps();
+      const data = all[stageNum] || getDefaultStageData(stageNum);
+      platforms = data.platforms.map(p => ({ ...p }));
+      spikes = data.spikes.map(s => ({ ...s }));
+      const rawChests = data.chests || (getDefaultStageData(stageNum).chests || []);
+      chests = rawChests.map(c => ({ x: c.x, y: c.y, w: 40, h: 36, coinValue: c.coinValue || 20, opened: false }));
+      spawnEnemiesFromData(data, stageNum);
+      coins = 0;
+      const chestSum = chests.reduce((sum, c) => sum + c.coinValue, 0);
+      totalStageCoins = chestSum + minions.length * 10 + 30;
+    }
+
+    function resetStage(stageNum, keepUpgrades = false) {
+      stage = stageNum;
+      if (!keepUpgrades) {
+        upgrades.tongueDmg = 1;
+        upgrades.tongueRange = 0;
+        upgrades.maxFartJumps = 1;
+        hasFartSkill = false;
+        dartFrog.taught = false;
+        stageResults = {};
+      }
+      caveSwitch.active = false;
+      caveDoor.openProgress = 0;
+      player.x = 110;
+      player.y = 860;
+      player.vx = 0;
+      player.vy = 0;
+      player.facing = 1;
+      player.hp = player.maxHp;
+      player.qi = 0;
+      player.invuln = 0;
+      player.hurtTimer = 0;
+      player.attackTimer = 0;
+      player.fartTimer = 0;
+      floatingTexts = [];
+      particles = [];
+      loadMapFromStorage(stageNum);
+    }
+
+    loadMapFromStorage(1);
+
+    // ==================== 前導小短漫動畫 ====================
+    const comicSlides = [
+      { img: 's01.jpg', text: '小青蛙：「老大 老大！」' },
+      { img: 's02.jpg', text: '小青蛙：「那裡有一隻超巨大青蛙！」' },
+      { img: 's03.jpg', text: '小青蛙：「老大！那邊！」' },
+      { img: 's04.jpg', text: '牠就是……超巨大青蛙！' },
+      { img: 's05.jpg', text: '「阿阿阿～」' },
+      { img: 's06.jpg', text: '碰！！' },
+      { img: 's07.jpg', text: '老大：「那是一隻鱷魚，不是青蛙。」' },
+      { img: 's08.jpg', text: '老大：「走！我們回家！」小青蛙：「老大好帥叮！」' }
+    ];
+    let comicIndex = 0;
+    let comicAutoTimer = null;
+
+    function showComicSlide(idx) {
+      comicIndex = idx;
+      const slide = comicSlides[idx];
+      const imgEl = document.getElementById('comicImg');
+      const fallback = document.getElementById('comicFallback');
+      const fallbackText = document.getElementById('comicFallbackText');
+      document.getElementById('comicCaption').textContent = slide.text;
+      document.getElementById('comicCounter').textContent = `${idx + 1} / ${comicSlides.length}`;
+      fallback.classList.add('hidden');
+      imgEl.classList.remove('comic-fade');
+      void imgEl.offsetWidth;
+      imgEl.classList.add('comic-fade');
+      imgEl.onload = () => fallback.classList.add('hidden');
+      imgEl.onerror = () => {
+        fallbackText.textContent = slide.text;
+        fallback.classList.remove('hidden');
+      };
+      imgEl.src = slide.img;
+      clearTimeout(comicAutoTimer);
+      comicAutoTimer = setTimeout(() => {
+        if (gameState === 'comic') nextComicSlide();
+      }, 3200);
+    }
+
+    function nextComicSlide() {
+      if (comicIndex + 1 < comicSlides.length) {
+        showComicSlide(comicIndex + 1);
+      } else {
+        finishComicAndStartGame();
+      }
+    }
+
+    function finishComicAndStartGame() {
+      clearTimeout(comicAutoTimer);
+      document.getElementById('comic-overlay').classList.add('hidden');
+      gameState = 'play';
+      resetStage(1, false);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      document.getElementById('start-overlay').classList.add('hidden');
+      document.getElementById('comic-overlay').classList.remove('hidden');
+      gameState = 'comic';
+      showComicSlide(0);
+    });
+    document.getElementById('comicNextBtn').addEventListener('click', nextComicSlide);
+    document.getElementById('comicSkipBtn').addEventListener('click', finishComicAndStartGame);
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      document.getElementById('msg-overlay').classList.add('hidden');
+      document.getElementById('card-overlay').classList.add('hidden');
+      document.getElementById('score-overlay').classList.add('hidden');
+      document.getElementById('summary-overlay').classList.add('hidden');
+      gameState = 'play';
+      resetStage(1, false);
+    });
+    document.getElementById('msgRetryBtn').addEventListener('click', () => {
+      document.getElementById('msg-overlay').classList.add('hidden');
+      gameState = 'play';
+      resetStage(stage, true);
+    });
+    document.getElementById('scoreNextBtn').addEventListener('click', () => {
+      document.getElementById('score-overlay').classList.add('hidden');
+      if (stage >= MAX_STAGE) {
+        openSummaryOverlay();
+      } else {
+        openCardSelection();
+      }
+    });
+    document.getElementById('summaryReplayBtn').addEventListener('click', () => {
+      document.getElementById('summary-overlay').classList.add('hidden');
+      gameState = 'play';
+      resetStage(1, false);
+    });
+
+    function openScoreOverlay() {
+      gameState = 'score';
+      const ratio = totalStageCoins > 0 ? coins / totalStageCoins : 1;
+      let stars = 1;
+      let comment = '再接再厲，多找找寶箱吧！';
+      if (coins >= totalStageCoins) {
+        stars = 3;
+        comment = '太厲害了！金幣完美全收集！';
+      } else if (ratio >= 0.5) {
+        stars = 2;
+        comment = '很不錯！收集了超過一半的金幣！';
+      }
+      stageResults[stage] = {
+        coins,
+        totalCoins: totalStageCoins,
+        stars
+      };
+      document.getElementById('scoreStageTitle').textContent = `第 ${stage} 關 結算！`;
+      document.getElementById('scoreStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+      document.getElementById('scoreCoinsText').textContent = `本關金幣：${coins} / ${totalStageCoins}`;
+      document.getElementById('scoreComment').textContent = stage >= MAX_STAGE ? '所有關卡已挑戰完成！' : comment;
+      document.getElementById('scoreNextBtn').textContent = stage >= MAX_STAGE ? '查看總結算 →' : '選擇強化卡牌 →';
+      document.getElementById('score-overlay').classList.remove('hidden');
+    }
+
+    function openSummaryOverlay() {
+      gameState = 'summary';
+      const list = document.getElementById('summaryList');
+      list.innerHTML = '';
+      let sumStars = 0;
+      let sumCoins = 0;
+      let sumTotalCoins = 0;
+      for (let s = 1; s <= MAX_STAGE; s++) {
+        const res = stageResults[s] || { coins: 0, totalCoins: 0, stars: 0 };
+        sumStars += res.stars;
+        sumCoins += res.coins;
+        sumTotalCoins += res.totalCoins;
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-emerald-50 border-2 border-emerald-200 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-emerald-950';
+        row.innerHTML = `
+          <span>第 ${s} 關</span>
+          <span class="tracking-wider">${'⭐'.repeat(res.stars)}${'☆'.repeat(3 - res.stars)}</span>
+          <span class="text-amber-700">🪙 ${res.coins} / ${res.totalCoins}</span>
+        `;
+        list.appendChild(row);
+      }
+      document.getElementById('summaryTotalStars').textContent = `總星數：${sumStars} / ${MAX_STAGE * 3} ⭐`;
+      document.getElementById('summaryTotalCoins').textContent = `總金幣：${sumCoins} / ${sumTotalCoins} 🪙`;
+      document.getElementById('summary-overlay').classList.remove('hidden');
+    }
+
+    const cardChoices = [
+      {
+        icon: '👅',
+        title: '吐舌攻擊強化',
+        desc: '吐舌基礎傷害 +1，更容易打敗強化後的鱷魚！',
+        apply: () => { upgrades.tongueDmg += 1; }
+      },
+      {
+        icon: '💨',
+        title: '連環臭屁',
+        desc: '空中可連續放屁二段跳的次數 +1！',
+        apply: () => { upgrades.maxFartJumps += 1; }
+      },
+      {
+        icon: '📏',
+        title: '長舌功',
+        desc: '吐舌攻擊範圍大幅增長 (+48px)！',
+        apply: () => { upgrades.tongueRange += 48; }
+      }
+    ];
+
+    function openCardSelection() {
+      gameState = 'cards';
+      const container = document.getElementById('cardContainer');
+      container.innerHTML = '';
+      cardChoices.forEach(card => {
+        const div = document.createElement('button');
+        div.className = 'btn-pop bg-[#fdfaf2] hover:bg-amber-50 border-4 border-emerald-800 rounded-2xl p-6 text-center shadow-2xl cursor-pointer flex flex-col items-center';
+        div.innerHTML = `
+          <div class="text-5xl mb-3">${card.icon}</div>
+          <div class="text-xl font-black text-emerald-900 mb-2">${card.title}</div>
+          <div class="text-sm text-emerald-800 font-medium">${card.desc}</div>
+        `;
+        div.addEventListener('click', () => {
+          card.apply();
+          document.getElementById('card-overlay').classList.add('hidden');
+          gameState = 'play';
+          resetStage(stage + 1, true);
+          showToast(`已選擇「${card.title}」！進入第 ${stage} 關`);
+        });
+        container.appendChild(div);
+      });
+      document.getElementById('card-overlay').classList.remove('hidden');
+    }
+
+    // ==================== 輸入控制 ====================
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+      if (gameState !== 'play' || editorMode) return;
+
+      if (k === 'w' || k === ' ') tryJump();
+      if (k === 'j') tryTongueAttack();
+      if (k === 'k') tryFart();
+    });
+    window.addEventListener('keyup', e => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    // 觸控按鈕
+    document.querySelectorAll('.touch-ctrl').forEach(btn => {
+      const action = btn.dataset.key;
+      const press = e => {
+        e.preventDefault();
+        if (action === 'left') keys['a'] = true;
+        if (action === 'right') keys['d'] = true;
+        if (action === 'jump') tryJump();
+        if (action === 'attack') tryTongueAttack();
+        if (action === 'fart') tryFart();
+      };
+      const release = e => {
+        e.preventDefault();
+        if (action === 'left') keys['a'] = false;
+        if (action === 'right') keys['d'] = false;
+      };
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
+    });
+
+    // ==================== 編輯器控制 ====================
+    function updateEditorToolUI() {
+      const map = {
+        ground: 'toolGroundBtn',
+        spike: 'toolSpikeBtn',
+        croc: 'toolCrocBtn',
+        erase: 'toolEraseBtn'
+      };
+      Object.entries(map).forEach(([tool, id]) => {
+        const el = document.getElementById(id);
+        if (editorTool === tool) {
+          el.className = 'btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white border border-emerald-800 cursor-pointer';
+        } else {
+          el.className = 'btn-pop px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 cursor-pointer';
+        }
+      });
+      for (let i = 1; i <= 5; i++) {
+        const btn = document.getElementById(`stage${i}Btn`);
+        if (btn) {
+          btn.className = editorStage === i
+            ? 'stage-btn btn-pop px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white border border-emerald-800 cursor-pointer'
+            : 'stage-btn btn-pop px-2 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-400 cursor-pointer';
+        }
+      }
+    }
+
+    function setEditorMode(on) {
+      if (editorMode && !on) {
+        saveMapToStorage(editorStage);
+        showToast(`✅ 第 ${editorStage} 關地形與敵人已自動儲存！`);
+      }
+      editorMode = on;
+      const bar = document.getElementById('editor-toolbar');
+      const btn = document.getElementById('toggleEditorBtn');
+      if (on) {
+        editorStage = stage;
+        bar.classList.remove('hidden');
+        btn.textContent = '🎮 返回遊玩';
+        updateEditorToolUI();
+      } else {
+        bar.classList.add('hidden');
+        btn.textContent = '🛠️ 編輯器';
+        draggedEnemy = null;
+        isPainting = false;
+      }
+    }
+
+    document.getElementById('toggleEditorBtn').addEventListener('click', () => setEditorMode(!editorMode));
+    document.getElementById('saveExitEditorBtn').addEventListener('click', () => setEditorMode(false));
+
+    document.querySelectorAll('.stage-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetStage = parseInt(btn.dataset.stage, 10);
+        saveMapToStorage(editorStage);
+        editorStage = targetStage;
+        stage = targetStage;
+        loadMapFromStorage(targetStage);
+        updateEditorToolUI();
+        showToast(`已切換至第 ${targetStage} 關編輯`);
+      });
+    });
+
+    document.getElementById('toolGroundBtn').addEventListener('click', () => { editorTool = 'ground'; updateEditorToolUI(); });
+    document.getElementById('toolSpikeBtn').addEventListener('click', () => { editorTool = 'spike'; updateEditorToolUI(); });
+    document.getElementById('toolCrocBtn').addEventListener('click', () => { editorTool = 'croc'; updateEditorToolUI(); });
+    document.getElementById('toolEraseBtn').addEventListener('click', () => { editorTool = 'erase'; updateEditorToolUI(); });
+
+    document.getElementById('resetMapBtn').addEventListener('click', () => {
+      const def = getDefaultStageData(editorStage);
+      platforms = def.platforms.map(p => ({ ...p }));
+      spikes = def.spikes.map(s => ({ ...s }));
+      spawnEnemiesFromData(def, editorStage);
+      saveMapToStorage(editorStage);
+      showToast(`已還原第 ${editorStage} 關預設地形`);
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const payload = JSON.stringify({
+        stage: editorStage,
+        platforms,
+        spikes,
+        minionSpawns: minions.map(m => ({ x: Math.round(m.x), y: Math.round(m.y) })),
+        bossSpawn: boss ? { x: Math.round(boss.x), y: Math.round(boss.y) } : null
+      }, null, 2);
+      const ta = document.createElement('textarea');
+      ta.value = payload;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('📋 已複製關卡座標 JSON 到剪貼簿！');
+      } catch (e) {
+        showToast('複製失敗，請重試');
+      }
+      document.body.removeChild(ta);
+    });
+
+    function getMouseWorld(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left + camera.x,
+        y: e.clientY - rect.top + camera.y
+      };
+    }
+
+    function applyEditorToolAt(wx, wy, isClickStart) {
+      const gx = Math.floor(wx / TILE_SIZE) * TILE_SIZE;
+      const gy = Math.floor(wy / TILE_SIZE) * TILE_SIZE;
+
+      if (editorTool === 'ground') {
+        spikes = spikes.filter(s => !(s.x === gx && s.y === gy));
+        if (!platforms.some(p => p.x === gx && p.y === gy)) {
+          platforms.push({ x: gx, y: gy, w: TILE_SIZE, h: TILE_SIZE, isCave: false });
+        }
+      } else if (editorTool === 'spike') {
+        platforms = platforms.filter(p => !(p.x === gx && p.y === gy));
+        if (!spikes.some(s => s.x === gx && s.y === gy)) {
+          spikes.push({ x: gx, y: gy, w: TILE_SIZE, h: TILE_SIZE });
+        }
+      } else if (editorTool === 'erase') {
+        platforms = platforms.filter(p => !(p.x === gx && p.y === gy));
+        spikes = spikes.filter(s => !(s.x === gx && s.y === gy));
+        minions = minions.filter(m => !(wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h));
+      } else if (editorTool === 'croc' && isClickStart) {
+        // 先檢查是否點到首領或小兵
+        if (boss && wx >= boss.x && wx <= boss.x + boss.w && wy >= boss.y && wy <= boss.y + boss.h) {
+          draggedEnemy = boss;
+          return;
+        }
+        const hit = minions.find(m => wx >= m.x && wx <= m.x + m.w && wy >= m.y && wy <= m.y + m.h);
+        if (hit) {
+          draggedEnemy = hit;
+          return;
+        }
+        // 點空白處新增一隻小兵
+        const hpScale = Math.max(0, editorStage - 1);
+        minions.push({
+          x: gx, y: gy - 24, w: 56, h: 64,
+          vx: 0, vy: 0, dir: -1, grounded: false,
+          hp: 3 + hpScale, maxHp: 3 + hpScale,
+          speed: 75 + hpScale * 18,
+          state: 'patrol', stunTimer: 0, flashTimer: 0, hitCooldown: 0
+        });
+      }
+    }
+
+    canvas.addEventListener('mousedown', e => {
+      if (!editorMode) return;
+      isPainting = true;
+      const w = getMouseWorld(e);
+      applyEditorToolAt(w.x, w.y, true);
+    });
+    window.addEventListener('mousemove', e => {
+      if (!editorMode || !isPainting) return;
+      const w = getMouseWorld(e);
+      if (draggedEnemy) {
+        draggedEnemy.x = w.x - draggedEnemy.w / 2;
+        draggedEnemy.y = w.y - draggedEnemy.h / 2;
+        draggedEnemy.vy = 0;
+      } else if (editorTool !== 'croc') {
+        applyEditorToolAt(w.x, w.y, false);
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      isPainting = false;
+      draggedEnemy = null;
+    });
+
+    // ==================== 玩家動作 ====================
+    function tryJump() {
+      if (player.grounded) {
+        player.vy = -590;
+        player.grounded = false;
+        player.jumpsLeft = 0;
+        spawnParticles(player.x + player.w / 2, player.y + player.h, '#a5d6a7', 5);
+      }
+    }
+
+    function tryTongueAttack() {
+      if (player.attackCd > 0) return;
+      player.attackTimer = 0.22;
+      player.attackCd = 0.34;
+      const range = 92 + upgrades.tongueRange;
+      const hx = player.facing === 1 ? player.x + player.w : player.x - range;
+      const hitbox = { x: hx, y: player.y + 4, w: range, h: 42 };
+
+      // 擊打山洞開關（僅第 1 關）
+      if (stage === 1 && !caveSwitch.active && rectOverlap(hitbox, caveSwitch)) {
+        caveSwitch.active = true;
+        spawnParticles(caveSwitch.x + 18, caveSwitch.y + 20, '#ffd54f', 12);
+        addFloatingText(caveSwitch.x, caveSwitch.y - 10, '喀啦！石門開啟', '#ffe082');
+      }
+
+      // 吐舌開啟寶箱
+      for (const c of chests) {
+        if (!c.opened && rectOverlap(hitbox, c)) {
+          openChest(c);
+        }
+      }
+
+      // 戳紫青蛙拜師學放屁（僅第 1 關）
+      if (stage === 1 && !dartFrog.taught && rectOverlap(hitbox, dartFrog)) {
+        dartFrog.taught = true;
+        hasFartSkill = true;
+        teachBannerText = '已學會「放屁 (K)」！空中可二段跳，靠近鱷魚可薰暈回氣！';
+        teachBannerTimer = 5;
+        spawnParticles(dartFrog.x + 28, dartFrog.y + 32, '#ce93d8', 16);
+      }
+
+      // 攻擊鱷魚小兵與首領
+      const targets = boss && boss.alive ? [...minions, boss] : [...minions];
+      for (const en of targets) {
+        if (en.hitCooldown <= 0 && rectOverlap(hitbox, en)) {
+          en.hp -= upgrades.tongueDmg;
+          en.flashTimer = 0.25;
+          en.hitCooldown = 0.22;
+          en.vx = player.facing * (en.isBoss ? 120 : 220);
+          player.qi = Math.min(player.maxQi, player.qi + 1);
+          hitstop = 0.04;
+          screenShake = 5;
+          spawnParticles(en.x + en.w / 2, en.y + en.h / 2, '#f48fb1', 8);
+          addFloatingText(en.x + en.w / 2, en.y - 10, `-${upgrades.tongueDmg}`, '#ff8a80');
+        }
+      }
+    }
+
+    function tryFart() {
+      if (!hasFartSkill || player.fartCd > 0) return;
+      player.fartTimer = 0.28;
+      player.fartCd = 0.38;
+
+      // 空中放屁可二段跳
+      if (!player.grounded && player.fartJumpLeft > 0) {
+        player.vy = -540;
+        player.fartJumpLeft -= 1;
+      }
+
+      spawnParticles(player.x + player.w / 2 - player.facing * 20, player.y + player.h - 10, '#c5e1a5', 14);
+      const cloud = { x: player.x - 50, y: player.y - 10, w: player.w + 100, h: player.h + 24 };
+      const targets = boss && boss.alive ? [...minions, boss] : [...minions];
+      for (const en of targets) {
+        if (rectOverlap(cloud, en)) {
+          en.state = 'stunned';
+          en.stunTimer = 2.0;
+          en.flashTimer = 0.25;
+          player.qi = Math.min(player.maxQi, player.qi + 1);
+          addFloatingText(en.x + en.w / 2, en.y - 16, '薰暈！', '#aed581');
+        }
+      }
+    }
+
+    function rectOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function spawnParticles(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 260,
+          vy: (Math.random() - 0.7) * 260,
+          size: 3 + Math.random() * 5,
+          color,
+          life: 0.35 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 0.9 });
+    }
+
+    function openChest(c) {
+      if (c.opened) return;
+      c.opened = true;
+      coins += c.coinValue;
+      spawnParticles(c.x + c.w / 2, c.y + c.h / 2, '#ffd54f', 16);
+      addFloatingText(c.x + c.w / 2, c.y - 12, `+${c.coinValue} 金幣`, '#ffd54f');
+    }
+
+    function hasSolidGroundAt(px, py) {
+      return platforms.some(p => {
+        if (stage !== 1 && p.isCave) return false;
+        return px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h;
+      });
+    }
+
+    function resolveEntityCollisions(ent, useDoor) {
+      let hitWall = false;
+      const solids = platforms.filter(p => stage === 1 || !p.isCave);
+      if (useDoor && stage === 1 && caveDoor.openProgress < 0.85) {
+        solids.push({
+          x: caveDoor.x,
+          y: caveDoor.y - caveDoor.openProgress * caveDoor.h,
+          w: caveDoor.w,
+          h: caveDoor.h
+        });
+      }
+
+      // X 軸
+      ent.x += ent.vx * dtStep;
+      for (const s of solids) {
+        if (rectOverlap(ent, s)) {
+          if (ent.vx > 0) ent.x = s.x - ent.w;
+          else if (ent.vx < 0) ent.x = s.x + s.w;
+          ent.vx = 0;
+          hitWall = true;
+        }
+      }
+      ent.x = Math.max(0, Math.min(WORLD_W - ent.w, ent.x));
+
+      // Y 軸
+      ent.vy += 1350 * dtStep;
+      ent.y += ent.vy * dtStep;
+      ent.grounded = false;
+      for (const s of solids) {
+        if (rectOverlap(ent, s)) {
+          if (ent.vy > 0) {
+            ent.y = s.y - ent.h;
+            ent.vy = 0;
+            ent.grounded = true;
+          } else if (ent.vy < 0) {
+            ent.y = s.y + s.h;
+            ent.vy = 0;
+          }
+        }
+      }
+      return hitWall;
+    }
+
+    let dtStep = 0.016;
+
+    // ==================== 更新迴圈 ====================
+    function update(dt) {
+      dtStep = Math.min(dt, 0.05);
+      time += dtStep;
+
+      if (editorMode) {
+        const panSpeed = 520;
+        if (keys['a'] || keys['arrowleft']) camera.x -= panSpeed * dtStep;
+        if (keys['d'] || keys['arrowright']) camera.x += panSpeed * dtStep;
+        camera.x = Math.max(0, Math.min(WORLD_W - viewW, camera.x));
+        camera.y = Math.max(0, Math.min(WORLD_H - viewH, 1080 - viewH));
+        return;
+      }
+
+      if (gameState !== 'play') return;
+
+      if (hitstop > 0) { hitstop -= dtStep; return; }
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - 30 * dtStep);
+      if (teachBannerTimer > 0) teachBannerTimer -= dtStep;
+
+      // 石門開啟進度
+      if (caveSwitch.active && caveDoor.openProgress < 1) {
+        caveDoor.openProgress = Math.min(1, caveDoor.openProgress + dtStep * 1.4);
+      }
+
+      // 玩家移動
+      const moveSpeed = 290;
+      let moveDir = 0;
+      if (keys['a'] || keys['arrowleft']) moveDir -= 1;
+      if (keys['d'] || keys['arrowright']) moveDir += 1;
+      player.vx = moveDir * moveSpeed;
+      if (moveDir !== 0) player.facing = moveDir;
+
+      // 按住 E 凝聚回血
+      if (keys['e'] && player.qi >= 1 && player.hp < player.maxHp && player.grounded) {
+        player.healHold += dtStep;
+        if (player.healHold >= 0.7) {
+          player.healHold = 0;
+          player.qi -= 1;
+          player.hp += 1;
+          addFloatingText(player.x + 20, player.y - 10, '+1 HP', '#69f0ae');
+          spawnParticles(player.x + 22, player.y + 26, '#69f0ae', 12);
+        }
+      } else {
+        player.healHold = 0;
+      }
+
+      if (player.attackTimer > 0) player.attackTimer -= dtStep;
+      if (player.attackCd > 0) player.attackCd -= dtStep;
+      if (player.fartTimer > 0) player.fartTimer -= dtStep;
+      if (player.fartCd > 0) player.fartCd -= dtStep;
+      if (player.invuln > 0) player.invuln -= dtStep;
+      if (player.hurtTimer > 0) player.hurtTimer -= dtStep;
+
+      resolveEntityCollisions(player, true);
+      if (player.grounded) {
+        player.jumpsLeft = 1;
+        player.fartJumpLeft = upgrades.maxFartJumps;
+      }
+
+      // 掉出底部或碰到荊棘
+      if (player.y > WORLD_H + 80) damagePlayer(1, 0);
+      for (const s of spikes) {
+        if (rectOverlap(player, s)) damagePlayer(1, player.x < s.x ? -1 : 1);
+      }
+
+      // 靠近碰觸開啟寶箱
+      for (const c of chests) {
+        if (!c.opened && rectOverlap(player, c)) {
+          openChest(c);
+        }
+      }
+
+      // 更新小兵（重力 + 邊緣偵測 + 撞牆轉向）
+      for (let i = minions.length - 1; i >= 0; i--) {
+        const m = minions[i];
+        updateCrocAI(m, false);
+        if (m.hp <= 0) {
+          coins += 10;
+          addFloatingText(m.x + m.w / 2, m.y - 18, '+10 金幣', '#ffd54f');
+          spawnParticles(m.x + m.w / 2, m.y + m.h / 2, '#a5d6a7', 16);
+          minions.splice(i, 1);
+        }
+      }
+
+      // 更新首領「鱷鱷」
+      if (boss && boss.alive) {
+        updateCrocAI(boss, true);
+        if (boss.hp <= 0) {
+          boss.alive = false;
+          coins += 30;
+          addFloatingText(boss.x + boss.w / 2, boss.y - 20, '+30 金幣', '#ffd54f');
+          spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ffd54f', 28);
+          openScoreOverlay();
+        }
+      }
+
+      // 粒子與浮動文字
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dtStep;
+        p.y += p.vy * dtStep;
+        p.life -= dtStep;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const t = floatingTexts[i];
+        t.y -= 42 * dtStep;
+        t.life -= dtStep;
+        if (t.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      // 相機跟隨
+      const targetCamX = player.x + player.w / 2 - viewW / 2;
+      camera.x += (Math.max(0, Math.min(WORLD_W - viewW, targetCamX)) - camera.x) * 0.1;
+      camera.y = Math.max(0, Math.min(WORLD_H - viewH, 1080 - viewH));
+    }
+
+    function updateCrocAI(en, isBoss) {
+      if (en.flashTimer > 0) en.flashTimer -= dtStep;
+      if (en.hitCooldown > 0) en.hitCooldown -= dtStep;
+
+      if (en.state === 'stunned') {
+        en.stunTimer -= dtStep;
+        en.vx *= 0.85;
+        if (en.stunTimer <= 0) en.state = 'patrol';
+      } else {
+        // 邊緣偵測：如果站在地上，檢查前方腳下是否還有地形
+        if (en.grounded) {
+          const checkX = en.dir > 0 ? en.x + en.w + 8 : en.x - 8;
+          const checkY = en.y + en.h + 10;
+          if (!hasSolidGroundAt(checkX, checkY)) {
+            en.dir *= -1;
+          }
+        }
+        en.vx = en.dir * en.speed;
+      }
+
+      const hitWall = resolveEntityCollisions(en, true);
+      if (hitWall && en.state !== 'stunned') {
+        en.dir *= -1;
+      }
+
+      // 碰到玩家造成傷害
+      if (en.state !== 'stunned' && rectOverlap(player, en)) {
+        damagePlayer(isBoss ? 1 : 1, player.x + player.w / 2 < en.x + en.w / 2 ? -1 : 1);
+      }
+    }
+
+    function damagePlayer(amount, pushDir) {
+      if (player.invuln > 0) return;
+      player.hp -= amount;
+      player.invuln = 1.1;
+      player.hurtTimer = 0.45;
+      player.vy = -320;
+      player.vx = pushDir * 240;
+      screenShake = 8;
+      if (player.hp <= 0) {
+        gameState = 'gameover';
+        document.getElementById('msgTitle').textContent = '你暈倒了！';
+        document.getElementById('msgDesc').textContent = `目前停在第 ${stage} 關，點擊下方按鈕再挑戰一次吧！`;
+        document.getElementById('msg-overlay').classList.remove('hidden');
+      }
+    }
+
+    // ==================== 繪製迴圈 ====================
+    function drawBackground() {
+      if (!drawImageCover(customSprites.bgBeach, 0, 0, viewW, viewH)) {
+        const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+        grad.addColorStop(0, '#fdfaf2');
+        grad.addColorStop(0.55, '#e8f5e9');
+        grad.addColorStop(0.75, '#b2ebf2');
+        grad.addColorStop(1, '#f3e5ab');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, viewW, viewH);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, viewW, viewH);
+      drawBackground();
+
+      const sx = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2 : 0;
+      const sy = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2 : 0;
+
+      ctx.save();
+      ctx.translate(-camera.x + sx, -camera.y + sy);
+
+      // 編輯器格線
+      if (editorMode) {
+        ctx.strokeStyle = 'rgba(20, 83, 45, 0.22)';
+        ctx.lineWidth = 1;
+        const startX = Math.floor(camera.x / TILE_SIZE) * TILE_SIZE;
+        const endX = camera.x + viewW + TILE_SIZE;
+        for (let x = startX; x <= endX; x += TILE_SIZE) {
+          ctx.beginPath(); ctx.moveTo(x, camera.y); ctx.lineTo(x, camera.y + viewH); ctx.stroke();
+        }
+        const startY = Math.floor(camera.y / TILE_SIZE) * TILE_SIZE;
+        const endY = camera.y + viewH + TILE_SIZE;
+        for (let y = startY; y <= endY; y += TILE_SIZE) {
+          ctx.beginPath(); ctx.moveTo(camera.x, y); ctx.lineTo(camera.x + viewW, y); ctx.stroke();
+        }
+      }
+
+      // 繪製平台方塊
+      for (const p of platforms) {
+        if (p.isCave) {
+          ctx.fillStyle = '#5d6b63';
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.strokeStyle = '#37474f';
+          ctx.strokeRect(p.x, p.y, p.w, p.h);
+        } else if (!drawImageContain(customSprites.platform, p.x + p.w / 2, p.y + p.h / 2, p.w, p.h, false)) {
+          ctx.fillStyle = '#c2a375';
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = '#7cb342';
+          ctx.fillRect(p.x, p.y, p.w, 8);
+          ctx.strokeStyle = '#4e342e';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(p.x, p.y, p.w, p.h);
+        }
+      }
+
+      // 繪製山洞開關、石門與紫色箭毒蛙（僅第 1 關）
+      if (stage === 1) {
+        // 山洞開關
+        if (!drawImageContain(customSprites.caveSwitch, caveSwitch.x + caveSwitch.w / 2, caveSwitch.y + caveSwitch.h / 2, 56, 56, false)) {
+          ctx.fillStyle = caveSwitch.active ? '#66bb6a' : '#ffca28';
+          ctx.fillRect(caveSwitch.x, caveSwitch.y, caveSwitch.w, caveSwitch.h);
+          ctx.strokeStyle = '#4e342e';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(caveSwitch.x, caveSwitch.y, caveSwitch.w, caveSwitch.h);
+        }
+        if (!caveSwitch.active) {
+          ctx.fillStyle = '#1b5e20';
+          ctx.font = 'bold 13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('按 J 吐舌開門', caveSwitch.x + caveSwitch.w / 2, caveSwitch.y - 12);
+        }
+
+        // 山洞石門
+        const doorY = caveDoor.y - caveDoor.openProgress * caveDoor.h;
+        if (!drawImageContain(customSprites.caveDoor, caveDoor.x + caveDoor.w / 2, doorY + caveDoor.h / 2, caveDoor.w + 16, caveDoor.h, false)) {
+          ctx.fillStyle = '#546e7a';
+          ctx.fillRect(caveDoor.x, doorY, caveDoor.w, caveDoor.h);
+          ctx.strokeStyle = '#263238';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(caveDoor.x, doorY, caveDoor.w, caveDoor.h);
+        }
+
+        // 紫色箭毒蛙師父
+        const hopY = Math.abs(Math.sin(time * 4)) * -6;
+        if (!drawImageContain(customSprites.dartFrog, dartFrog.x + dartFrog.w / 2, dartFrog.y + dartFrog.h / 2 + hopY, 96, 96, false)) {
+          ctx.fillStyle = '#ab47bc';
+          ctx.fillRect(dartFrog.x, dartFrog.y + hopY, dartFrog.w, dartFrog.h);
+          ctx.strokeStyle = '#4a148c';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(dartFrog.x, dartFrog.y + hopY, dartFrog.w, dartFrog.h);
+        }
+        if (!dartFrog.taught) {
+          ctx.fillStyle = '#4a148c';
+          ctx.font = 'bold 13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('按 J 拜師學放屁', dartFrog.x + dartFrog.w / 2, dartFrog.y - 14 + hopY);
+        }
+      }
+
+      // 繪製荊棘
+      for (const s of spikes) {
+        if (!drawImageContain(customSprites.spike, s.x + s.w / 2, s.y + s.h / 2, s.w, s.h, false)) {
+          ctx.fillStyle = '#8d6e63';
+          ctx.beginPath();
+          ctx.moveTo(s.x + 2, s.y + s.h);
+          ctx.lineTo(s.x + s.w / 2, s.y + 4);
+          ctx.lineTo(s.x + s.w - 2, s.y + s.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // 繪製寶箱
+      for (const c of chests) {
+        ctx.fillStyle = c.opened ? '#8d6e63' : '#ffb300';
+        ctx.fillRect(c.x, c.y + 10, c.w, c.h - 10);
+        ctx.fillStyle = c.opened ? '#6d4c41' : '#f57c00';
+        ctx.fillRect(c.x - 2, c.opened ? c.y : c.y + 4, c.w + 4, 12);
+        ctx.strokeStyle = '#4e342e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(c.x, c.y + 10, c.w, c.h - 10);
+        ctx.strokeRect(c.x - 2, c.opened ? c.y : c.y + 4, c.w + 4, 12);
+        if (!c.opened) {
+          ctx.fillStyle = '#fff59d';
+          ctx.fillRect(c.x + c.w / 2 - 4, c.y + 14, 8, 8);
+        }
+      }
+
+      // 繪製鱷魚小兵與首領
+      minions.forEach(m => drawCroc(m));
+      if (boss && boss.alive) drawCroc(boss);
+
+      // 繪製玩家青蛙
+      drawPlayer();
+
+      // 粒子
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 浮動文字
+      ctx.font = 'bold 16px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      for (const t of floatingTexts) {
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+      }
+
+      ctx.restore();
+
+      // HUD
+      drawHUD();
+    }
+
+    function drawPlayer() {
+      const cx = player.x + player.w / 2;
+      const cy = player.y + player.h / 2;
+      const flipX = player.facing === -1;
+
+      let sprite = customSprites.frogIdle;
+      if (player.hurtTimer > 0) sprite = customSprites.frogHurt;
+      else if (player.fartTimer > 0) sprite = customSprites.frogFart;
+      else if (player.attackTimer > 0) sprite = customSprites.frogTongue;
+      else if (!player.grounded) sprite = customSprites.frogJump;
+
+      if (player.invuln > 0 && Math.floor(time * 16) % 2 === 0) ctx.globalAlpha = 0.5;
+      if (!drawImageContain(sprite, cx, cy, 96, 96, flipX)) {
+        ctx.fillStyle = '#66bb6a';
+        ctx.fillRect(player.x, player.y, player.w, player.h);
+      }
+      ctx.globalAlpha = 1;
+
+      // 吐舌備用線條（當自訂圖未載入時顯示）
+      if (player.attackTimer > 0 && !customSprites.frogTongue._loaded) {
+        const range = 92 + upgrades.tongueRange;
+        ctx.fillStyle = '#f48fb1';
+        const tx = player.facing === 1 ? player.x + player.w : player.x - range;
+        ctx.fillRect(tx, player.y + 18, range, 10);
+      }
+    }
+
+    function drawCroc(en) {
+      const isBoss = !!en.isBoss;
+      const isHurt = en.flashTimer > 0 || en.state === 'stunned';
+      const sprite = isHurt ? customSprites.crocHurt : customSprites.crocIdle;
+      const flipX = en.dir === 1;
+      const drawW = isBoss ? 190 : 112;
+      const drawH = isBoss ? 210 : 120;
+
+      if (!drawImageContain(sprite, en.x + en.w / 2, en.y + en.h / 2, drawW, drawH, flipX)) {
+        ctx.fillStyle = isHurt ? '#81d4fa' : '#2e7d32';
+        ctx.fillRect(en.x, en.y, en.w, en.h);
+      }
+
+      // 血條
+      const bw = isBoss ? 100 : 52;
+      const bx = en.x + en.w / 2 - bw / 2;
+      const by = en.y - 16;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(bx, by, bw, 7);
+      ctx.fillStyle = isBoss ? '#ff7043' : '#ef5350';
+      ctx.fillRect(bx, by, bw * Math.max(0, en.hp / en.maxHp), 7);
+    }
+
+    function drawHUD() {
+      // 血量、氣與金幣（依視窗寬度自適應）
+      const hudW = Math.min(220, viewW - 140);
+      const safeW = Math.max(160, hudW);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillRect(10, 10, safeW, 74);
+      ctx.strokeStyle = '#1b5e20';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(10, 10, safeW, 74);
+
+      ctx.font = viewW < 480 ? 'bold 12px Inter, sans-serif' : 'bold 14px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1b5e20';
+      ctx.fillText(`第 ${stage} 關 HP: ${'❤️'.repeat(Math.max(0, player.hp))}`, 18, 30);
+      ctx.fillText(`氣(E): ${'💨'.repeat(player.qi)}${'○'.repeat(Math.max(0, player.maxQi - player.qi))}`, 18, 52);
+      ctx.fillStyle = '#b45309';
+      ctx.fillText(`🪙 ${coins} / ${totalStageCoins}`, 18, 74);
+
+      if (teachBannerTimer > 0) {
+        const bw = Math.min(460, viewW - 24);
+        ctx.fillStyle = 'rgba(46, 125, 50, 0.92)';
+        ctx.fillRect((viewW - bw) / 2, 76, bw, 40);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = viewW < 520 ? 'bold 12px Inter, sans-serif' : 'bold 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(teachBannerText, viewW / 2, 101);
+      }
+    }
+
+    // ==================== 啟動主迴圈 ====================
+    let lastTime = 0;
+    function gameLoop(ts) {
+      const dt = (ts - lastTime) / 1000 || 0.016;
+      lastTime = ts;
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+    window.onload = function () {
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
